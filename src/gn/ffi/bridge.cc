@@ -10,6 +10,7 @@
 #include "gn/ffi/target.h"
 #include "gn/ffi/test_with_scope.h"
 #include "gn/ffi/value.h"
+#include "gn/item.h"
 #include "gn/label.h"
 #include "gn/label_ptr.h"
 #include "gn/output_file.h"
@@ -1088,7 +1089,9 @@ using OutputFile = ::OutputFile;
 using SourceDir = ::SourceDir;
 using Label = ::Label;
 using SourceFile = ::SourceFile;
+using LabelItemPair = ::LabelItemPair;
 using LabelTargetPair = ::LabelTargetPair;
+using Item = ::Item;
 using Target = ::Target;
 using Settings = ::Settings;
 using StringOutputBuffer = ::StringOutputBuffer;
@@ -1097,7 +1100,8 @@ using Scope = ::Scope;
 using TestWithScope = ::TestWithScope;
 using Value = ::Value;
 using ParseNode = ::ParseNode;
-struct RustTarget;
+enum class NonTargetOutputType : ::std::uint8_t;
+struct FfiTarget;
 struct Session;
 struct OwnedFrozenValue;
 
@@ -1157,14 +1161,24 @@ static_assert(sizeof(EscapingPlatform) == sizeof(::std::uint8_t), "incorrect siz
 static_assert(static_cast<::std::uint8_t>(EscapingPlatform::ESCAPE_PLATFORM_POSIX) == 0, "disagrees with the value in #[cxx::bridge]");
 static_assert(static_cast<::std::uint8_t>(EscapingPlatform::ESCAPE_PLATFORM_WIN) == 1, "disagrees with the value in #[cxx::bridge]");
 
-#ifndef CXXBRIDGE1_STRUCT_RustTarget
-#define CXXBRIDGE1_STRUCT_RustTarget
-struct RustTarget final : public ::rust::Opaque {
-  ::rust::Str execute_rule_impl(::Session const &session, ::Err &err) const noexcept;
+#ifndef CXXBRIDGE1_ENUM_NonTargetOutputType
+#define CXXBRIDGE1_ENUM_NonTargetOutputType
+enum class NonTargetOutputType : ::std::uint8_t {
+  Config = 15,
+  Pool = 16,
+  Toolchain = 17,
+};
+#endif // CXXBRIDGE1_ENUM_NonTargetOutputType
+
+#ifndef CXXBRIDGE1_STRUCT_FfiTarget
+#define CXXBRIDGE1_STRUCT_FfiTarget
+struct FfiTarget final : public ::rust::Opaque {
+  static void new_builtin(::Session const &session, ::FfiTarget *storage, ::std::uint8_t output_type) noexcept;
+  bool is_builtin() const noexcept;
   void write_phonies(::StringOutputBuffer &buffer) const noexcept;
   void write_ninja(::StringOutputBuffer &buffer, ::EscapingPlatform platform, ::Err &err) const noexcept;
   bool write_inputs(::std::vector<::OutputFile> const &outputs, bool has_inputs, ::StringOutputBuffer &buffer) const noexcept;
-  ~RustTarget() = delete;
+  ~FfiTarget() = delete;
 
 private:
   friend ::rust::layout;
@@ -1173,14 +1187,13 @@ private:
     static ::std::size_t align() noexcept;
   };
 };
-#endif // CXXBRIDGE1_STRUCT_RustTarget
+#endif // CXXBRIDGE1_STRUCT_FfiTarget
 
 #ifndef CXXBRIDGE1_STRUCT_Session
 #define CXXBRIDGE1_STRUCT_Session
 struct Session final : public ::rust::Opaque {
   static ::rust::Box<::Session> new_cxx(::rust::Str source_root, ::rust::Str build_root, ::rust::Str source_root_rel) noexcept;
   static ::rust::Box<::Session> new_for_testing() noexcept;
-  ::RustTarget const &register_cxx_target(::Target const &target) const noexcept;
   void load_values(::rust::Str label, ::rust::Str relative_to, ::rust::Slice<::rust::Str const> keys, ::Scope &scope, ::Settings const &settings, ::ParseNodePtr origin, ::Err &err) const noexcept;
   ::rust::Vec<::rust::Str> loaded() const noexcept;
   void write_all_rules(::StringOutputBuffer &buffer) const noexcept;
@@ -1284,24 +1297,39 @@ bool cxxbridge1$196$SourceFile$is_header(::SourceFile const &self) noexcept {
   return ::rust::impl<::rust::Str>::repr(source_file_to_output_path$(settings, file));
 }
 
-void cxxbridge1$196$label_target_pair_target(::LabelTargetPair const &pair, ::Target const **return$) noexcept {
-  ::Target const &(*label_target_pair_target$)(::LabelTargetPair const &) = ::label_target_pair_target;
-  new (return$) ::Target const *(&label_target_pair_target$(pair));
+::Item const *cxxbridge1$196$label_item_pair_item(::LabelItemPair const &pair) noexcept {
+  ::Item const &(*label_item_pair_item$)(::LabelItemPair const &) = ::label_item_pair_item;
+  return &label_item_pair_item$(pair);
 }
 
-void cxxbridge1$196$Target$label(::Target const &self, ::Label const **return$) noexcept {
-  ::Label const &(::Target::*label$)() const = &::Target::label;
+::Item const *cxxbridge1$196$label_target_pair_item(::LabelTargetPair const &pair) noexcept {
+  ::Item const &(*label_target_pair_item$)(::LabelTargetPair const &) = ::label_target_pair_item;
+  return &label_target_pair_item$(pair);
+}
+
+void cxxbridge1$196$Item$label(::Item const &self, ::Label const **return$) noexcept {
+  ::Label const &(::Item::*label$)() const = &::Item::label;
   new (return$) ::Label const *(&(self.*label$)());
 }
 
-::std::uint8_t cxxbridge1$196$output_type_u8(::Target const &target) noexcept {
-  ::std::uint8_t (*output_type_u8$)(::Target const &) = ::output_type_u8;
-  return output_type_u8$(target);
+void cxxbridge1$196$item_session(::Item const &item, ::Session const **return$) noexcept {
+  ::Session const &(*item_session$)(::Item const &) = ::item_session;
+  new (return$) ::Session const *(&item_session$(item));
 }
 
-void cxxbridge1$196$target_session(::Target const &target, ::Session const **return$) noexcept {
-  ::Session const &(*target_session$)(::Target const &) = ::target_session;
-  new (return$) ::Session const *(&target_session$(target));
+::Target const *cxxbridge1$196$Item$as_target_cxx(::Item const &self) noexcept {
+  ::Target const *(::Item::*as_target_cxx$)() const = &::Item::AsTarget;
+  return (self.*as_target_cxx$)();
+}
+
+::FfiTarget const *cxxbridge1$196$Item$rust_target(::Item const &self) noexcept {
+  ::FfiTarget const &(::Item::*rust_target$)() const = &::Item::rust_target;
+  return &(self.*rust_target$)();
+}
+
+::Settings const *cxxbridge1$196$Item$settings_cxx(::Item const &self) noexcept {
+  ::Settings const *(::Item::*settings_cxx$)() const = &::Item::settings;
+  return (self.*settings_cxx$)();
 }
 
 void cxxbridge1$196$Target$private_deps(::Target const &self, ::std::vector<::LabelTargetPair> const **return$) noexcept {
@@ -1314,9 +1342,9 @@ void cxxbridge1$196$Target$public_deps(::Target const &self, ::std::vector<::Lab
   new (return$) ::std::vector<::LabelTargetPair> const *(&(self.*public_deps$)());
 }
 
-void cxxbridge1$196$Target$starlark_deps(::Target const &self, ::std::vector<::LabelTargetPair> const **return$) noexcept {
-  ::std::vector<::LabelTargetPair> const &(::Target::*starlark_deps$)() const = &::Target::starlark_deps;
-  new (return$) ::std::vector<::LabelTargetPair> const *(&(self.*starlark_deps$)());
+void cxxbridge1$196$Target$starlark_deps(::Target const &self, ::std::vector<::LabelItemPair> const **return$) noexcept {
+  ::std::vector<::LabelItemPair> const &(::Target::*starlark_deps$)() const = &::Target::starlark_deps;
+  new (return$) ::std::vector<::LabelItemPair> const *(&(self.*starlark_deps$)());
 }
 
 bool cxxbridge1$196$Target$all_headers_public(::Target const &self) noexcept {
@@ -1339,19 +1367,14 @@ void cxxbridge1$196$Target$computed_outputs(::Target const &self, ::std::vector<
   new (return$) ::std::vector<::OutputFile> const *(&(self.*computed_outputs$)());
 }
 
-::RustTarget const *cxxbridge1$196$Target$rust_target(::Target const &self, ::Session const &session) noexcept {
-  ::RustTarget const &(::Target::*rust_target$)(::Session const &) const = &::Target::rust_target;
-  return &(self.*rust_target$)(session);
+::FfiTarget *cxxbridge1$196$Target$claim_rust_target_storage(::Target &self) noexcept {
+  ::FfiTarget *(::Target::*claim_rust_target_storage$)() = &::Target::claim_rust_target_storage;
+  return (self.*claim_rust_target_storage$)();
 }
 
-void cxxbridge1$196$Target$set_rust_target(::Target const &self, ::RustTarget const &rust_target) noexcept {
-  void (::Target::*set_rust_target$)(::RustTarget const &) const = &::Target::set_rust_target;
-  (self.*set_rust_target$)(rust_target);
-}
-
-::Settings const *cxxbridge1$196$Target$settings_cxx(::Target const &self) noexcept {
-  ::Settings const *(::Target::*settings_cxx$)() const = &::Target::settings;
-  return (self.*settings_cxx$)();
+::std::size_t cxxbridge1$196$rust_target_storage_size() noexcept {
+  ::std::size_t (*rust_target_storage_size$)() = ::rust_target_storage_size;
+  return rust_target_storage_size$();
 }
 
 ::Target *cxxbridge1$196$create_target(::Scope &scope, ::ParseNodePtr *origin, ::rust::Str name, ::rust::Str output_type, ::Err &err) noexcept {
@@ -1528,24 +1551,28 @@ void cxxbridge1$196$Value$starlark_value(::Value const &self, ::OwnedFrozenValue
   ::OwnedFrozenValue const &(::Value::*starlark_value$)() const = &::Value::starlark_value;
   new (return$) ::OwnedFrozenValue const *(&(self.*starlark_value$)());
 }
-::std::size_t cxxbridge1$196$RustTarget$operator$sizeof() noexcept;
-::std::size_t cxxbridge1$196$RustTarget$operator$alignof() noexcept;
+::std::size_t cxxbridge1$196$FfiTarget$operator$sizeof() noexcept;
+::std::size_t cxxbridge1$196$FfiTarget$operator$alignof() noexcept;
 
-::rust::repr::Fat cxxbridge1$196$RustTarget$execute_rule_impl(::RustTarget const &self, ::Session const &session, ::Err &err) noexcept;
+void cxxbridge1$196$FfiTarget$new_builtin(::Session const &session, ::FfiTarget *storage, ::std::uint8_t output_type) noexcept;
 
-void cxxbridge1$196$RustTarget$write_phonies(::RustTarget const &self, ::StringOutputBuffer &buffer) noexcept;
+void cxxbridge1$196$drop_ffi_target(::FfiTarget *ptr) noexcept;
 
-void cxxbridge1$196$RustTarget$write_ninja(::RustTarget const &self, ::StringOutputBuffer &buffer, ::EscapingPlatform platform, ::Err &err) noexcept;
+::rust::repr::Fat cxxbridge1$196$execute_rule_impl(::Item const &item, ::Session const &session, ::Err &err) noexcept;
 
-bool cxxbridge1$196$RustTarget$write_inputs(::RustTarget const &self, ::std::vector<::OutputFile> const &outputs, bool has_inputs, ::StringOutputBuffer &buffer) noexcept;
+bool cxxbridge1$196$FfiTarget$is_builtin(::FfiTarget const &self) noexcept;
+
+void cxxbridge1$196$FfiTarget$write_phonies(::FfiTarget const &self, ::StringOutputBuffer &buffer) noexcept;
+
+void cxxbridge1$196$FfiTarget$write_ninja(::FfiTarget const &self, ::StringOutputBuffer &buffer, ::EscapingPlatform platform, ::Err &err) noexcept;
+
+bool cxxbridge1$196$FfiTarget$write_inputs(::FfiTarget const &self, ::std::vector<::OutputFile> const &outputs, bool has_inputs, ::StringOutputBuffer &buffer) noexcept;
 ::std::size_t cxxbridge1$196$Session$operator$sizeof() noexcept;
 ::std::size_t cxxbridge1$196$Session$operator$alignof() noexcept;
 
 ::Session *cxxbridge1$196$Session$new(::rust::Str source_root, ::rust::Str build_root, ::rust::Str source_root_rel) noexcept;
 
 ::Session *cxxbridge1$196$Session$new_for_testing() noexcept;
-
-::RustTarget const *cxxbridge1$196$Session$register_cxx_target(::Session const &self, ::Target const &target) noexcept;
 
 void cxxbridge1$196$Session$load_values(::Session const &self, ::rust::Str label, ::rust::Str relative_to, ::rust::Slice<::rust::Str const> keys, ::Scope &scope, ::Settings const &settings, ::ParseNodePtr *origin, ::Err &err) noexcept;
 
@@ -1564,28 +1591,40 @@ bool cxxbridge1$196$OwnedFrozenValue$eq_cxx(::OwnedFrozenValue const &self, ::Ow
 void cxxbridge1$196$OwnedFrozenValue$invoke(::OwnedFrozenValue const &self, ::Session const &session, ::std::vector<::Value> const &args, ::Scope const &kwargs, ::Value &out_val, ::Scope &scope, ::ParseNodePtr *origin, ::Err &err) noexcept;
 } // extern "C"
 
-::std::size_t RustTarget::layout::size() noexcept {
-  return cxxbridge1$196$RustTarget$operator$sizeof();
+::std::size_t FfiTarget::layout::size() noexcept {
+  return cxxbridge1$196$FfiTarget$operator$sizeof();
 }
 
-::std::size_t RustTarget::layout::align() noexcept {
-  return cxxbridge1$196$RustTarget$operator$alignof();
+::std::size_t FfiTarget::layout::align() noexcept {
+  return cxxbridge1$196$FfiTarget$operator$alignof();
 }
 
-::rust::Str RustTarget::execute_rule_impl(::Session const &session, ::Err &err) const noexcept {
-  return ::rust::impl<::rust::Str>::new_unchecked(cxxbridge1$196$RustTarget$execute_rule_impl(*this, session, err));
+void FfiTarget::new_builtin(::Session const &session, ::FfiTarget *storage, ::std::uint8_t output_type) noexcept {
+  cxxbridge1$196$FfiTarget$new_builtin(session, storage, output_type);
 }
 
-void RustTarget::write_phonies(::StringOutputBuffer &buffer) const noexcept {
-  cxxbridge1$196$RustTarget$write_phonies(*this, buffer);
+void drop_ffi_target(::FfiTarget *ptr) noexcept {
+  cxxbridge1$196$drop_ffi_target(ptr);
 }
 
-void RustTarget::write_ninja(::StringOutputBuffer &buffer, ::EscapingPlatform platform, ::Err &err) const noexcept {
-  cxxbridge1$196$RustTarget$write_ninja(*this, buffer, platform, err);
+::rust::Str execute_rule_impl(::Item const &item, ::Session const &session, ::Err &err) noexcept {
+  return ::rust::impl<::rust::Str>::new_unchecked(cxxbridge1$196$execute_rule_impl(item, session, err));
 }
 
-bool RustTarget::write_inputs(::std::vector<::OutputFile> const &outputs, bool has_inputs, ::StringOutputBuffer &buffer) const noexcept {
-  return cxxbridge1$196$RustTarget$write_inputs(*this, outputs, has_inputs, buffer);
+bool FfiTarget::is_builtin() const noexcept {
+  return cxxbridge1$196$FfiTarget$is_builtin(*this);
+}
+
+void FfiTarget::write_phonies(::StringOutputBuffer &buffer) const noexcept {
+  cxxbridge1$196$FfiTarget$write_phonies(*this, buffer);
+}
+
+void FfiTarget::write_ninja(::StringOutputBuffer &buffer, ::EscapingPlatform platform, ::Err &err) const noexcept {
+  cxxbridge1$196$FfiTarget$write_ninja(*this, buffer, platform, err);
+}
+
+bool FfiTarget::write_inputs(::std::vector<::OutputFile> const &outputs, bool has_inputs, ::StringOutputBuffer &buffer) const noexcept {
+  return cxxbridge1$196$FfiTarget$write_inputs(*this, outputs, has_inputs, buffer);
 }
 
 ::std::size_t Session::layout::size() noexcept {
@@ -1602,10 +1641,6 @@ bool RustTarget::write_inputs(::std::vector<::OutputFile> const &outputs, bool h
 
 ::rust::Box<::Session> Session::new_for_testing() noexcept {
   return ::rust::Box<::Session>::from_raw(cxxbridge1$196$Session$new_for_testing());
-}
-
-::RustTarget const &Session::register_cxx_target(::Target const &target) const noexcept {
-  return *cxxbridge1$196$Session$register_cxx_target(*this, target);
 }
 
 void Session::load_values(::rust::Str label, ::rust::Str relative_to, ::rust::Slice<::rust::Str const> keys, ::Scope &scope, ::Settings const &settings, ::ParseNodePtr origin, ::Err &err) const noexcept {
@@ -1702,6 +1737,40 @@ void cxxbridge1$unique_ptr$std$vector$LabelTargetPair$raw(::std::unique_ptr<::st
 }
 void cxxbridge1$unique_ptr$std$vector$LabelTargetPair$drop(::std::unique_ptr<::std::vector<::LabelTargetPair>> *ptr) noexcept {
   ::rust::deleter_if<::rust::detail::is_complete<::std::vector<::LabelTargetPair>>::value>{}(ptr);
+}
+
+::std::vector<::LabelItemPair> *cxxbridge1$std$vector$LabelItemPair$new() noexcept {
+  return new ::std::vector<::LabelItemPair>();
+}
+::std::size_t cxxbridge1$std$vector$LabelItemPair$size(::std::vector<::LabelItemPair> const &s) noexcept {
+  return s.size();
+}
+::std::size_t cxxbridge1$std$vector$LabelItemPair$capacity(::std::vector<::LabelItemPair> const &s) noexcept {
+  return s.capacity();
+}
+::LabelItemPair *cxxbridge1$std$vector$LabelItemPair$get_unchecked(::std::vector<::LabelItemPair> *s, ::std::size_t pos) noexcept {
+  return &(*s)[pos];
+}
+bool cxxbridge1$std$vector$LabelItemPair$reserve(::std::vector<::LabelItemPair> *s, ::std::size_t new_cap) noexcept {
+  return ::rust::if_move_constructible<::LabelItemPair>::reserve(*s, new_cap);
+}
+static_assert(::rust::detail::is_complete<::std::remove_extent<::std::vector<::LabelItemPair>>::type>::value, "definition of `::std::vector<::LabelItemPair>` is required");
+static_assert(sizeof(::std::unique_ptr<::std::vector<::LabelItemPair>>) == sizeof(void *), "");
+static_assert(alignof(::std::unique_ptr<::std::vector<::LabelItemPair>>) == alignof(void *), "");
+void cxxbridge1$unique_ptr$std$vector$LabelItemPair$null(::std::unique_ptr<::std::vector<::LabelItemPair>> *ptr) noexcept {
+  ::new (ptr) ::std::unique_ptr<::std::vector<::LabelItemPair>>();
+}
+void cxxbridge1$unique_ptr$std$vector$LabelItemPair$raw(::std::unique_ptr<::std::vector<::LabelItemPair>> *ptr, ::std::unique_ptr<::std::vector<::LabelItemPair>>::pointer raw) noexcept {
+  ::new (ptr) ::std::unique_ptr<::std::vector<::LabelItemPair>>(raw);
+}
+::std::unique_ptr<::std::vector<::LabelItemPair>>::element_type const *cxxbridge1$unique_ptr$std$vector$LabelItemPair$get(::std::unique_ptr<::std::vector<::LabelItemPair>> const &ptr) noexcept {
+  return ptr.get();
+}
+::std::unique_ptr<::std::vector<::LabelItemPair>>::pointer cxxbridge1$unique_ptr$std$vector$LabelItemPair$release(::std::unique_ptr<::std::vector<::LabelItemPair>> &ptr) noexcept {
+  return ptr.release();
+}
+void cxxbridge1$unique_ptr$std$vector$LabelItemPair$drop(::std::unique_ptr<::std::vector<::LabelItemPair>> *ptr) noexcept {
+  ::rust::deleter_if<::rust::detail::is_complete<::std::vector<::LabelItemPair>>::value>{}(ptr);
 }
 
 ::std::vector<::SourceFile> *cxxbridge1$std$vector$SourceFile$new() noexcept {

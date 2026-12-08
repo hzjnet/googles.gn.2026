@@ -11,6 +11,7 @@
 #include "gn/ffi/target.h"
 #include "gn/ffi/test_with_scope.h"
 #include "gn/ffi/value.h"
+#include "gn/item.h"
 #include "gn/label.h"
 #include "gn/label_ptr.h"
 #include "gn/output_file.h"
@@ -42,6 +43,11 @@
 #if __cplusplus >= 202002L
 #include <ranges>
 #endif
+
+#ifdef __clang__
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdollar-in-identifier-extension"
+#endif // __clang__
 
 namespace rust {
 inline namespace cxxbridge1 {
@@ -1006,7 +1012,9 @@ using OutputFile = ::OutputFile;
 using SourceDir = ::SourceDir;
 using Label = ::Label;
 using SourceFile = ::SourceFile;
+using LabelItemPair = ::LabelItemPair;
 using LabelTargetPair = ::LabelTargetPair;
+using Item = ::Item;
 using Target = ::Target;
 using Settings = ::Settings;
 using StringOutputBuffer = ::StringOutputBuffer;
@@ -1015,7 +1023,8 @@ using Scope = ::Scope;
 using TestWithScope = ::TestWithScope;
 using Value = ::Value;
 using ParseNode = ::ParseNode;
-struct RustTarget;
+enum class NonTargetOutputType : ::std::uint8_t;
+struct FfiTarget;
 struct Session;
 struct OwnedFrozenValue;
 
@@ -1075,14 +1084,24 @@ static_assert(sizeof(EscapingPlatform) == sizeof(::std::uint8_t), "incorrect siz
 static_assert(static_cast<::std::uint8_t>(EscapingPlatform::ESCAPE_PLATFORM_POSIX) == 0, "disagrees with the value in #[cxx::bridge]");
 static_assert(static_cast<::std::uint8_t>(EscapingPlatform::ESCAPE_PLATFORM_WIN) == 1, "disagrees with the value in #[cxx::bridge]");
 
-#ifndef CXXBRIDGE1_STRUCT_RustTarget
-#define CXXBRIDGE1_STRUCT_RustTarget
-struct RustTarget final : public ::rust::Opaque {
-  ::rust::Str execute_rule_impl(::Session const &session, ::Err &err) const noexcept;
+#ifndef CXXBRIDGE1_ENUM_NonTargetOutputType
+#define CXXBRIDGE1_ENUM_NonTargetOutputType
+enum class NonTargetOutputType : ::std::uint8_t {
+  Config = 15,
+  Pool = 16,
+  Toolchain = 17,
+};
+#endif // CXXBRIDGE1_ENUM_NonTargetOutputType
+
+#ifndef CXXBRIDGE1_STRUCT_FfiTarget
+#define CXXBRIDGE1_STRUCT_FfiTarget
+struct FfiTarget final : public ::rust::Opaque {
+  static void new_builtin(::Session const &session, ::FfiTarget *storage, ::std::uint8_t output_type) noexcept;
+  bool is_builtin() const noexcept;
   void write_phonies(::StringOutputBuffer &buffer) const noexcept;
   void write_ninja(::StringOutputBuffer &buffer, ::EscapingPlatform platform, ::Err &err) const noexcept;
   bool write_inputs(::std::vector<::OutputFile> const &outputs, bool has_inputs, ::StringOutputBuffer &buffer) const noexcept;
-  ~RustTarget() = delete;
+  ~FfiTarget() = delete;
 
 private:
   friend ::rust::layout;
@@ -1091,14 +1110,13 @@ private:
     static ::std::size_t align() noexcept;
   };
 };
-#endif // CXXBRIDGE1_STRUCT_RustTarget
+#endif // CXXBRIDGE1_STRUCT_FfiTarget
 
 #ifndef CXXBRIDGE1_STRUCT_Session
 #define CXXBRIDGE1_STRUCT_Session
 struct Session final : public ::rust::Opaque {
   static ::rust::Box<::Session> new_cxx(::rust::Str source_root, ::rust::Str build_root, ::rust::Str source_root_rel) noexcept;
   static ::rust::Box<::Session> new_for_testing() noexcept;
-  ::RustTarget const &register_cxx_target(::Target const &target) const noexcept;
   void load_values(::rust::Str label, ::rust::Str relative_to, ::rust::Slice<::rust::Str const> keys, ::Scope &scope, ::Settings const &settings, ::ParseNodePtr origin, ::Err &err) const noexcept;
   ::rust::Vec<::rust::Str> loaded() const noexcept;
   void write_all_rules(::StringOutputBuffer &buffer) const noexcept;
@@ -1130,3 +1148,11 @@ private:
   };
 };
 #endif // CXXBRIDGE1_STRUCT_OwnedFrozenValue
+
+void drop_ffi_target(::FfiTarget *ptr) noexcept;
+
+::rust::Str execute_rule_impl(::Item const &item, ::Session const &session, ::Err &err) noexcept;
+
+#ifdef __clang__
+#pragma clang diagnostic pop
+#endif // __clang__
