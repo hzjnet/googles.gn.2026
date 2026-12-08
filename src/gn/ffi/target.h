@@ -5,21 +5,19 @@
 #ifndef TOOLS_GN_FFI_TARGET_H_
 #define TOOLS_GN_FFI_TARGET_H_
 
-#include <stdint.h>
+#include <stddef.h>
 
 #include "cxx.h"
 #include "gn/label_ptr.h"
 
 class Err;
+class Item;
 class Scope;
 class Target;
 struct Session;
 
-// Returns the output type of the target as a uint8_t discriminant.
-uint8_t output_type_u8(const Target& target);
-
-// Returns the Starlark session associated with `target`.
-const Session& target_session(const Target& target);
+// Returns the Starlark session associated with `item`.
+const Session& item_session(const Item& item);
 
 struct ParseNodePtr;
 
@@ -30,7 +28,7 @@ Target* create_target(Scope& scope,
                       rust::Str output_type,
                       Err& err);
 
-// Enforces that `target` cannot be resolved until the target for the label has
+// Enforces that `target` cannot be resolved until the item for the label has
 // been resolved.
 void register_dependency(Target& target,
                          rust::Str package,
@@ -38,8 +36,15 @@ void register_dependency(Target& target,
                          rust::Str toolchain_package,
                          rust::Str toolchain_name);
 
-// Returns the resolved target from a LabelTargetPair.
+// Returns the resolved item from a LabelItemPair.
+// Must only be called if the item is already resolved.
+const Item& label_item_pair_item(const LabelItemPair& pair);
+
+// Returns the resolved target from a LabelTargetPair as an Item reference.
 // Must only be called if the target is already resolved.
-const Target& label_target_pair_target(const LabelTargetPair& pair);
+const Item& label_target_pair_item(const LabelTargetPair& pair);
+
+// Returns the byte capacity of `Item::rust_target_storage_`.
+size_t rust_target_storage_size();
 
 #endif  // TOOLS_GN_FFI_TARGET_H_
