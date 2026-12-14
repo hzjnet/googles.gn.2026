@@ -1214,7 +1214,7 @@ struct OwnedFrozenValue final : public ::rust::Opaque {
   ::rust::Box<::OwnedFrozenValue> clone() const noexcept;
   ::rust::String to_string() const noexcept;
   bool eq(::OwnedFrozenValue const &other) const noexcept;
-  void invoke(::Session const &session, ::std::vector<::Value> const &args, ::Scope const &kwargs, ::Value &out_val, ::Scope &scope, ::ParseNodePtr origin, ::Err &err) const noexcept;
+  void invoke(::Session const &session, ::std::vector<::Value> const &args, ::Scope &kwargs, ::Value &out_val, ::Scope &scope, ::ParseNodePtr origin, ::Err &err) const noexcept;
   ~OwnedFrozenValue() = delete;
 
 private:
@@ -1442,8 +1442,8 @@ void cxxbridge1$196$GetScopeItems(::Scope const &scope, ::SliceAny *return$) noe
   new (return$) ::SliceAny(GetScopeItems$(scope));
 }
 
-::Value const *cxxbridge1$196$GetValue(::Scope const &scope, ::rust::Str ident) noexcept {
-  ::Value const *(*GetValue$)(::Scope const &, ::rust::Str) = ::GetValue;
+::Value const *cxxbridge1$196$GetValue(::Scope &scope, ::rust::Str ident) noexcept {
+  ::Value const *(*GetValue$)(::Scope &, ::rust::Str) = ::GetValue;
   return GetValue$(scope, ident);
 }
 
@@ -1460,6 +1460,11 @@ void cxxbridge1$196$GetScopeItems(::Scope const &scope, ::SliceAny *return$) noe
 void cxxbridge1$196$Scope$package_cxx(::Scope const &self, ::SourceDir const **return$) noexcept {
   ::SourceDir const &(::Scope::*package_cxx$)() const = &::Scope::GetSourceDir;
   new (return$) ::SourceDir const *(&(self.*package_cxx$)());
+}
+
+void cxxbridge1$196$Scope$mark_all_used(::Scope &self) noexcept {
+  void (::Scope::*mark_all_used$)() = &::Scope::MarkAllUsed;
+  (self.*mark_all_used$)();
 }
 
 ::TestWithScope *cxxbridge1$196$NewTestWithScope() noexcept {
@@ -1588,7 +1593,7 @@ void cxxbridge1$196$OwnedFrozenValue$to_string_cxx(::OwnedFrozenValue const &sel
 
 bool cxxbridge1$196$OwnedFrozenValue$eq_cxx(::OwnedFrozenValue const &self, ::OwnedFrozenValue const &other) noexcept;
 
-void cxxbridge1$196$OwnedFrozenValue$invoke(::OwnedFrozenValue const &self, ::Session const &session, ::std::vector<::Value> const &args, ::Scope const &kwargs, ::Value &out_val, ::Scope &scope, ::ParseNodePtr *origin, ::Err &err) noexcept;
+void cxxbridge1$196$OwnedFrozenValue$invoke(::OwnedFrozenValue const &self, ::Session const &session, ::std::vector<::Value> const &args, ::Scope &kwargs, ::Value &out_val, ::Scope &scope, ::ParseNodePtr *origin, ::Err &err) noexcept;
 } // extern "C"
 
 ::std::size_t FfiTarget::layout::size() noexcept {
@@ -1680,7 +1685,7 @@ bool OwnedFrozenValue::eq(::OwnedFrozenValue const &other) const noexcept {
   return cxxbridge1$196$OwnedFrozenValue$eq_cxx(*this, other);
 }
 
-void OwnedFrozenValue::invoke(::Session const &session, ::std::vector<::Value> const &args, ::Scope const &kwargs, ::Value &out_val, ::Scope &scope, ::ParseNodePtr origin, ::Err &err) const noexcept {
+void OwnedFrozenValue::invoke(::Session const &session, ::std::vector<::Value> const &args, ::Scope &kwargs, ::Value &out_val, ::Scope &scope, ::ParseNodePtr origin, ::Err &err) const noexcept {
   ::rust::ManuallyDrop<::ParseNodePtr> origin$(::std::move(origin));
   cxxbridge1$196$OwnedFrozenValue$invoke(*this, session, args, kwargs, out_val, scope, &origin$.value, err);
 }

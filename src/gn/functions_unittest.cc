@@ -771,6 +771,7 @@ my_rule_extension = rule(
 )
 
 hello = "hello"
+my_depset = depset()
 
 def sum(a, b, c):
   return a + b + c
@@ -917,7 +918,7 @@ sum_wrapper(1, 2, 3) {
       fail_input.parsed()->Execute(setup.scope(), &err);
       ASSERT_TRUE(err.has_error());
       EXPECT_EQ(
-          "ERROR at //:rules.scl:30:10: Found `d` extra named parameter(s) for "
+          "ERROR at //:rules.scl:31:10: Found `d` extra named parameter(s) for "
           "call to //:rules.scl.sum\n"
           "  return sum(*args, **kwargs)\n"
           "         ^-------------------\n"
@@ -949,6 +950,151 @@ sum(1, 2) {
           "See //test:3:1: The enclosing block.\n"
           "sum(1, 2) {\n"
           "^----------\n",
+          err.to_string());
+    }
+
+    // Verify that a non-Starlark variable with the same name as a built-in
+    // function is not marked as used when calling the built-in function.
+    {
+      TestParseInput unused_input(R"gn(
+action = "foo"
+action("t") {
+  script = "a.py"
+  outputs = [ "$target_gen_dir/a.out" ]
+}
+)gn");
+      ASSERT_SUCCESS(unused_input);
+      Err err;
+      Scope scope(setup.scope());
+      unused_input.parsed()->Execute(&scope, &err);
+      ASSERT_SUCCESS(err);
+      scope.CheckForUnusedVars(&err);
+      ASSERT_TRUE(err.has_error());
+      EXPECT_EQ("Assignment had no effect.", err.message());
+    }
+
+    // Verify that a Starlark callable overrides a built-in function.
+    {
+      TestParseInput override_input(R"gn(
+load("//:rules.scl", "sum")
+action = sum
+assert(action(1, 2, 3) == 6)
+)gn");
+      ASSERT_SUCCESS(override_input);
+      Err err;
+      Scope scope(setup.scope());
+      override_input.parsed()->Execute(&scope, &err);
+      ASSERT_SUCCESS(err);
+    }
+
+    // Verify failure when calling a non-callable Starlark value.
+    {
+      TestParseInput fail_input(R"gn(
+load("//:rules.scl", "my_depset")
+my_depset()
+)gn");
+      ASSERT_SUCCESS(fail_input);
+      Err err;
+      fail_input.parsed()->Execute(setup.scope(), &err);
+      ASSERT_TRUE(err.has_error());
+      EXPECT_EQ(
+          "ERROR Operation `call()` not supported on type `depset`\n"
+          "See //test:3:1: whence 'my_depset' was called.\n"
+          "my_depset()\n"
+          "^--------\n",
+          err.to_string());
+    }
+
+    // Verify failure when omitting a mandatory attribute on a Starlark rule
+    // called from GN.
+    {
+      TestParseInput fail_input(R"gn(
+load("//:rules.scl", "my_rule")
+my_rule("foo_missing_attr") {
+  my_attr = "bar"
+}
+)gn");
+      ASSERT_SUCCESS(fail_input);
+      Err err;
+      fail_input.parsed()->Execute(setup.scope(), &err);
+      ASSERT_TRUE(err.has_error());
+      EXPECT_EQ(
+          "ERROR Missing named-only parameter `input` for call to `my_rule`\n"
+          "See //test:3:1: whence 'my_rule' was called.\n"
+          "my_rule(\"foo_missing_attr\") {\n"
+          "^----------------------------\n",
+          err.to_string());
+    }
+
+    // Verify failure when passing an invalid attribute value to a Starlark rule
+    // called from GN.
+    {
+      TestParseInput fail_input(R"gn(
+load("//:rules.scl", "my_rule")
+my_rule("foo_invalid_attr") {
+  my_attr = 123
+  input = "foo.cc"
+}
+)gn");
+      ASSERT_SUCCESS(fail_input);
+      Err err;
+      fail_input.parsed()->Execute(setup.scope(), &err);
+      ASSERT_TRUE(err.has_error());
+      EXPECT_EQ(
+          "ERROR Invalid attribute `my_attr` for call to `my_rule`: Expected "
+          "`str`, but got `int (repr: 123)`\n"
+          "See //test:3:1: whence 'my_rule' was called.\n"
+          "my_rule(\"foo_invalid_attr\") {\n"
+          "^----------------------------\n",
+          err.to_string());
+    }
+
+    // Verify failure when passing unused variables to a pure Starlark rule.
+    {
+      TestParseInput fail_input(R"gn(
+load("//:rules.scl", "my_rule")
+my_rule("foo_unused") {
+  my_attr = "bar"
+  input = "foo.cc"
+  unused = 1
+}
+)gn");
+      ASSERT_SUCCESS(fail_input);
+      Err err;
+      fail_input.parsed()->Execute(setup.scope(), &err);
+      ASSERT_TRUE(err.has_error());
+      EXPECT_EQ(
+          "ERROR at //test:6:12: Assignment had no effect.\n"
+          "  unused = 1\n"
+          "           ^\n"
+          "You set the variable \"unused\" here and it was unused before it "
+          "went\n"
+          "out of scope.\n",
+          err.to_string());
+    }
+
+    // Verify failure when passing unused variables to a Starlark rule
+    // extending a native target.
+    {
+      TestParseInput fail_input(R"gn(
+load("//:rules.scl", "my_rule_extension")
+my_rule_extension("foo_ext_unused") {
+  my_attr = "bar"
+  input = "foo.cc"
+  unused = 1
+}
+)gn");
+      ASSERT_SUCCESS(fail_input);
+      Err err;
+      fail_input.parsed()->Execute(setup.scope(), &err);
+      ASSERT_TRUE(err.has_error());
+      EXPECT_EQ(
+          "ERROR at //test:6:12: Assignment had no effect.\n"
+          "  unused = 1\n"
+          "           ^\n"
+          "You set the variable \"unused\" here and it was unused before it "
+          "went\n"
+          "out of scope.\n",
           err.to_string());
     }
   }
