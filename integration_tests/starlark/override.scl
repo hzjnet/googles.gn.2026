@@ -3,7 +3,22 @@
 # found in the LICENSE file.
 
 load("//builtins:providers.scl", "GnInputsInfo")
-load("//builtins:rules.scl", _executable = "executable", _static_library = "static_library")
+load(
+    "//builtins:rules.scl",
+    _config = "config",
+    _executable = "executable",
+    _static_library = "static_library",
+)
+
+ConfigInfo = provider(fields = [
+    "label",
+    # Configs and public_configs are *lists of labels*, not depsets of ConfigInfo
+    # This would be bad in real code, but it's great for integration tests.
+    "configs",
+    "public_configs",
+    "cflags",
+    "defines",
+])
 
 def _cc_impl(ctx):
     providers = ctx.super()
@@ -32,4 +47,28 @@ executable = rule(
     implementation = _cc_impl,
     parent = _executable,
     attrs = _cc_attrs,
+)
+
+def _config_impl(ctx):
+    out = ctx.actions.declare_file(ctx.label.name + ".out")
+    out2 = ctx.actions.declare_file(ctx.label.name + ".out2")
+    ctx.actions.run(
+        outputs = [out, out2],
+        executable = "tool",
+        mnemonic = "CONFIG",
+    )
+    return [
+        ConfigInfo(
+            label = ctx.label,
+            configs = [c[ConfigInfo].label for c in ctx.attr.configs],
+            public_configs = [],
+            cflags = ctx.attr.cflags,
+            defines = ctx.attr.defines,
+        ),
+        DefaultInfo(files = depset([out, out2])),
+    ]
+
+config = rule(
+    implementation = _config_impl,
+    parent = _config,
 )

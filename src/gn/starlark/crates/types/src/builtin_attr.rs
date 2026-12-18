@@ -191,10 +191,12 @@ impl OutputType {
                 | Self::GeneratedFile
                 | Self::RustLibrary
                 | Self::RustProcMacro,
-                BuiltinAttr::Deps | BuiltinAttr::PublicDeps,
+                BuiltinAttr::Deps | BuiltinAttr::PublicConfigs | BuiltinAttr::PublicDeps,
             ) => true,
             // ActionTargetGenerator attributes.
-            (Self::Action | Self::ActionForeach, BuiltinAttr::Sources) => true,
+            (Self::Action | Self::ActionForeach, BuiltinAttr::Configs | BuiltinAttr::Sources) => {
+                true
+            },
             // BinaryTargetGenerator attributes.
             (
                 Self::Executable
@@ -204,10 +206,40 @@ impl OutputType {
                 | Self::SourceSet
                 | Self::RustLibrary
                 | Self::RustProcMacro,
-                BuiltinAttr::Public | BuiltinAttr::Sources,
+                BuiltinAttr::Configs | BuiltinAttr::Public | BuiltinAttr::Sources,
             ) => true,
             // BundleDataTargetGenerator attributes.
             (Self::BundleData, BuiltinAttr::Sources) => true,
+            // Config attributes.
+            (Self::Config, BuiltinAttr::Configs) => true,
+            // ConfigValuesGenerator attributes.
+            (
+                Self::Executable
+                | Self::SharedLibrary
+                | Self::LoadableModule
+                | Self::StaticLibrary
+                | Self::SourceSet
+                | Self::Action
+                | Self::ActionForeach
+                | Self::RustLibrary
+                | Self::RustProcMacro
+                | Self::Config,
+                BuiltinAttr::Arflags
+                | BuiltinAttr::Asmflags
+                | BuiltinAttr::Cflags
+                | BuiltinAttr::CflagsC
+                | BuiltinAttr::CflagsCc
+                | BuiltinAttr::CflagsObjc
+                | BuiltinAttr::CflagsObjcc
+                | BuiltinAttr::Defines
+                | BuiltinAttr::Frameworks
+                | BuiltinAttr::WeakFrameworks
+                | BuiltinAttr::WeakLibraries
+                | BuiltinAttr::Ldflags
+                | BuiltinAttr::Rustflags
+                | BuiltinAttr::Rustenv
+                | BuiltinAttr::Swiftflags,
+            ) => true,
             // CopyTargetGenerator attributes.
             (Self::Copy, BuiltinAttr::Sources) => true,
             _ => false,
@@ -265,18 +297,30 @@ mod tests {
 
     #[test]
     fn test_supports_attr() {
+        assert!(OutputType::Executable.supports_attr(BuiltinAttr::Configs));
         assert!(OutputType::Executable.supports_attr(BuiltinAttr::Deps));
+        assert!(OutputType::Executable.supports_attr(BuiltinAttr::PublicConfigs));
         assert!(OutputType::Executable.supports_attr(BuiltinAttr::PublicDeps));
         assert!(OutputType::Executable.supports_attr(BuiltinAttr::Sources));
         assert!(OutputType::Executable.supports_attr(BuiltinAttr::Public));
-        assert!(!OutputType::Executable.supports_attr(BuiltinAttr::Cflags));
+        assert!(OutputType::Executable.supports_attr(BuiltinAttr::Cflags));
         assert!(!OutputType::Executable.supports_attr(BuiltinAttr::Datadeps));
         assert!(OutputType::Executable.slot(BuiltinAttr::Datadeps).is_none());
 
+        assert!(OutputType::Action.supports_attr(BuiltinAttr::Configs));
+        assert!(OutputType::Action.supports_attr(BuiltinAttr::PublicConfigs));
+
+        assert!(OutputType::Config.supports_attr(BuiltinAttr::Configs));
+        assert!(!OutputType::Config.supports_attr(BuiltinAttr::PublicConfigs));
+
+        assert!(!OutputType::Group.supports_attr(BuiltinAttr::Configs));
         assert!(OutputType::Group.supports_attr(BuiltinAttr::Deps));
+        assert!(OutputType::Group.supports_attr(BuiltinAttr::PublicConfigs));
         assert!(!OutputType::Group.supports_attr(BuiltinAttr::Public));
         assert!(!OutputType::Group.supports_attr(BuiltinAttr::Cflags));
 
+        assert!(!OutputType::Copy.supports_attr(BuiltinAttr::Configs));
+        assert!(OutputType::Copy.supports_attr(BuiltinAttr::PublicConfigs));
         assert!(OutputType::Copy.supports_attr(BuiltinAttr::Sources));
         assert!(!OutputType::Copy.supports_attr(BuiltinAttr::Public));
 

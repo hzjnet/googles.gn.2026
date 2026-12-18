@@ -156,6 +156,7 @@ mod dummy {
     unsafe extern "C++" {
         // include! simply tells cxxbridge to put the #include in the generated C++
         // source code. It does not do anything on the rust side.
+        include!("gn/config_values.h");
         include!("gn/err.h");
         include!("gn/escape.h");
         include!("gn/ffi/err.h");
@@ -240,22 +241,49 @@ mod dummy {
         /// `pair.ptr` must be non-null (the dependency must already be resolved).
         unsafe fn label_target_pair_item(pair: &LabelTargetPair) -> &'static CxxItem;
 
+        type LabelConfigPair;
+        /// # Safety
+        /// `pair.ptr` must be non-null (the config must already be resolved).
+        unsafe fn label_config_pair_item(pair: &LabelConfigPair) -> &'static CxxItem;
+
+        type ConfigValues;
+        fn arflags(self: &ConfigValues) -> &CxxVector<CxxString>;
+        fn asmflags(self: &ConfigValues) -> &CxxVector<CxxString>;
+        fn cflags(self: &ConfigValues) -> &CxxVector<CxxString>;
+        fn cflags_c(self: &ConfigValues) -> &CxxVector<CxxString>;
+        fn cflags_cc(self: &ConfigValues) -> &CxxVector<CxxString>;
+        fn cflags_objc(self: &ConfigValues) -> &CxxVector<CxxString>;
+        fn cflags_objcc(self: &ConfigValues) -> &CxxVector<CxxString>;
+        fn defines(self: &ConfigValues) -> &CxxVector<CxxString>;
+        fn frameworks(self: &ConfigValues) -> &CxxVector<CxxString>;
+        fn weak_frameworks(self: &ConfigValues) -> &CxxVector<CxxString>;
+        fn weak_libraries(self: &ConfigValues) -> &CxxVector<CxxString>;
+        fn ldflags(self: &ConfigValues) -> &CxxVector<CxxString>;
+        fn rustflags(self: &ConfigValues) -> &CxxVector<CxxString>;
+        fn rustenv(self: &ConfigValues) -> &CxxVector<CxxString>;
+        fn swiftflags(self: &ConfigValues) -> &CxxVector<CxxString>;
+
         #[rust_name = "CxxItem"]
         type Item;
         fn label(self: &CxxItem) -> &Label;
         fn item_session(item: &CxxItem) -> &Session;
+        #[rust_name = "get_own_config_values_cxx"]
+        fn GetOwnConfigValues(self: &CxxItem) -> *const ConfigValues;
+        #[rust_name = "get_configs_cxx"]
+        fn GetConfigs(self: &CxxItem) -> *const CxxVector<LabelConfigPair>;
         #[rust_name = "as_target_cxx"]
         fn AsTarget(self: &CxxItem) -> *const CxxTarget;
         fn rust_target(self: &CxxItem) -> &'static Target;
         #[rust_name = "settings_cxx"]
         fn settings(self: &CxxItem) -> *const Settings;
         fn starlark_deps(self: &CxxItem) -> &CxxVector<LabelItemPair>;
+
         // Safety comment is dropped in cxx macro expansion.
         #[allow(clippy::missing_safety_doc)]
         /// Safety: must be called at most once per item, and the caller must
         /// immediately initialize the returned storage before `~Item()` runs.
         unsafe fn claim_rust_target_storage(self: Pin<&mut CxxItem>) -> *mut Target;
-        fn create_target(
+        fn create_item(
             scope: Pin<&mut Scope>,
             origin: ParseNodePtr,
             name: &str,
@@ -274,6 +302,9 @@ mod dummy {
         type Target;
         fn private_deps(self: &CxxTarget) -> &CxxVector<LabelTargetPair>;
         fn public_deps(self: &CxxTarget) -> &CxxVector<LabelTargetPair>;
+        fn target_public_configs(target: &CxxTarget) -> &CxxVector<LabelConfigPair>;
+        fn direct_configs_size(self: &CxxTarget) -> usize;
+        fn direct_public_configs_size(self: &CxxTarget) -> usize;
         fn all_headers_public(self: &CxxTarget) -> bool;
         fn sources(self: &CxxTarget) -> &CxxVector<SourceFile>;
         fn public_headers(self: &CxxTarget) -> &CxxVector<SourceFile>;

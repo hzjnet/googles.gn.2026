@@ -7,6 +7,8 @@
 
 #include <stddef.h>
 
+#include <vector>
+
 #include "cxx.h"
 #include "gn/label_ptr.h"
 
@@ -19,14 +21,17 @@ struct Session;
 // Returns the Starlark session associated with `item`.
 const Session& item_session(const Item& item);
 
+// Returns `target`'s `public_configs()` vector.
+const std::vector<LabelConfigPair>& target_public_configs(const Target& target);
+
 struct ParseNodePtr;
 
-// Creates and generates a new target in the given scope.
-Item* create_target(Scope& scope,
-                    ParseNodePtr origin,
-                    rust::Str name,
-                    rust::Str output_type,
-                    Err& err);
+// Creates and generates a new target or config in the given scope.
+Item* create_item(Scope& scope,
+                  ParseNodePtr origin,
+                  rust::Str name,
+                  rust::Str output_type,
+                  Err& err);
 
 // Enforces that `item` cannot be resolved until the item for the label has
 // been resolved.
@@ -43,6 +48,10 @@ const Item& label_item_pair_item(const LabelItemPair& pair);
 // Returns the resolved target from a LabelTargetPair as an Item reference.
 // Must only be called if the target is already resolved.
 const Item& label_target_pair_item(const LabelTargetPair& pair);
+
+// Returns the resolved config from a LabelConfigPair as an Item reference.
+// Must only be called if the config is already resolved.
+const Item& label_config_pair_item(const LabelConfigPair& pair);
 
 // Returns the byte capacity of `Item::rust_target_storage_`.
 size_t rust_target_storage_size();

@@ -39,6 +39,20 @@ impl TargetRef {
         unsafe { self.as_target_cxx().as_ref() }
     }
 
+    /// Returns the item's own `ConfigValues` if it is a target or config.
+    fn get_own_config_values(&self) -> Option<&crate::bridge::ConfigValues> {
+        // Safety: `GetOwnConfigValues()` returns either null or a valid
+        // `ConfigValues*` with the same lifetime as `self`.
+        unsafe { self.0.get_own_config_values_cxx().as_ref() }
+    }
+
+    /// Returns the item's `configs` list if it is a target or config.
+    fn configs(&self) -> Option<&cxx::CxxVector<crate::bridge::LabelConfigPair>> {
+        // Safety: `GetConfigs()` returns either null or a valid vector
+        // pointer with the same lifetime as `self`.
+        unsafe { self.0.get_configs_cxx().as_ref() }
+    }
+
     /// Returns the evaluated rule result, lazily evaluating built-in targets on demand.
     pub fn evaluated(
         &self,
@@ -210,6 +224,20 @@ impl types::TargetRef for TargetRef {
         };
         let mut slots = BuiltinSlots::new(output_type);
         let settings = self.settings();
+        // In C++, OnResolved expands the depset of configs into the vector.
+        // ctx.attr.[public_]configs should only contain the *direct* ones, so we limit it to only
+        // the first $limit ones (since the local ones always come first)
+        let alloc_configs = |configs: &cxx::CxxVector<crate::bridge::LabelConfigPair>,
+                             limit: usize| {
+            heap.alloc(
+                configs
+                    .iter()
+                    .take(limit)
+                    // Safety: Builder resolves configs before rule evaluation.
+                    .map(|config| heap.alloc(unsafe { config.to_rust() }))
+                    .collect::<Vec<_>>(),
+            )
+        };
         if let Some(cxx_target) = self.as_target() {
             slots.fill_files(BuiltinAttr::Sources, || {
                 heap.alloc(if cxx_target.all_headers_public() {
@@ -263,6 +291,50 @@ impl types::TargetRef for TargetRef {
                         .collect::<Vec<_>>(),
                 )
             });
+            slots.fill_attr(BuiltinAttr::PublicConfigs, || {
+                alloc_configs(
+                    crate::bridge::target_public_configs(cxx_target),
+                    cxx_target.direct_public_configs_size(),
+                )
+            });
+        }
+        if let Some(configs) = self.configs() {
+            slots.fill_attr(BuiltinAttr::Configs, || {
+                alloc_configs(
+                    configs,
+                    self.as_target()
+                        .map_or_else(|| configs.len(), |t| t.direct_configs_size()),
+                )
+            });
+        }
+        if let Some(config_values) = self.get_own_config_values() {
+            let mut string_list_field = |attr, field: &cxx::CxxVector<cxx::CxxString>| {
+                slots.fill_attr(attr, || {
+                    heap.alloc(
+                        field
+                            .iter()
+                            .map(|s| {
+                                heap.alloc(s.to_str().expect("GN config value must be valid UTF-8"))
+                            })
+                            .collect::<Vec<_>>(),
+                    )
+                });
+            };
+            string_list_field(BuiltinAttr::Arflags, config_values.arflags());
+            string_list_field(BuiltinAttr::Asmflags, config_values.asmflags());
+            string_list_field(BuiltinAttr::Cflags, config_values.cflags());
+            string_list_field(BuiltinAttr::CflagsC, config_values.cflags_c());
+            string_list_field(BuiltinAttr::CflagsCc, config_values.cflags_cc());
+            string_list_field(BuiltinAttr::CflagsObjc, config_values.cflags_objc());
+            string_list_field(BuiltinAttr::CflagsObjcc, config_values.cflags_objcc());
+            string_list_field(BuiltinAttr::Defines, config_values.defines());
+            string_list_field(BuiltinAttr::Frameworks, config_values.frameworks());
+            string_list_field(BuiltinAttr::WeakFrameworks, config_values.weak_frameworks());
+            string_list_field(BuiltinAttr::WeakLibraries, config_values.weak_libraries());
+            string_list_field(BuiltinAttr::Ldflags, config_values.ldflags());
+            string_list_field(BuiltinAttr::Rustflags, config_values.rustflags());
+            string_list_field(BuiltinAttr::Rustenv, config_values.rustenv());
+            string_list_field(BuiltinAttr::Swiftflags, config_values.swiftflags());
         }
         slots.finish()
     }
@@ -357,5 +429,17 @@ impl crate::bridge::LabelTargetPair {
     pub(crate) unsafe fn to_rust(&self) -> TargetRef {
         // Safety: Caller guarantees this pair is resolved (`ptr` is non-null).
         TargetRef(unsafe { crate::bridge::label_target_pair_item(self) })
+    }
+}
+
+impl crate::bridge::LabelConfigPair {
+    /// Returns the resolved config as a `TargetRef`.
+    ///
+    /// # Safety
+    /// Must only be called after `Builder` has resolved this config so
+    /// `self.ptr` is non-null.
+    pub(crate) unsafe fn to_rust(&self) -> TargetRef {
+        // Safety: Caller guarantees this pair is resolved (`ptr` is non-null).
+        TargetRef(unsafe { crate::bridge::label_config_pair_item(self) })
     }
 }
