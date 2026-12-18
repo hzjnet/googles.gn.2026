@@ -24,12 +24,19 @@ class Config : public Item {
   // to Scope for how this is determined.
   Config(const Settings* settings,
          const Label& label,
-         SourceFileSet build_dependency_files = {});
+         SourceFileSet build_dependency_files = {},
+         bool init_rust = true);
   ~Config() override;
 
   // Item implementation.
   Config* AsConfig() override;
   const Config* AsConfig() const override;
+  const ConfigValues* GetOwnConfigValues() const override {
+    return &own_values_;
+  }
+  const std::vector<LabelConfigPair>* GetConfigs() const override {
+    return &configs_.vector();
+  }
   bool OnResolved(Err* err) override;
 
   // The values set directly on this config. This will not contain data from

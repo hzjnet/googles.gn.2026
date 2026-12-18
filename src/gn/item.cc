@@ -50,6 +50,14 @@ const Toolchain* Item::AsToolchain() const {
   return nullptr;
 }
 
+const ConfigValues* Item::GetOwnConfigValues() const {
+  return nullptr;
+}
+
+const std::vector<LabelConfigPair>* Item::GetConfigs() const {
+  return nullptr;
+}
+
 std::string Item::GetItemTypeName() const {
   if (AsConfig())
     return "config";
