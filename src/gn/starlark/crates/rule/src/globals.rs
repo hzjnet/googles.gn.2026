@@ -5,21 +5,14 @@
 use attr::{TargetAttrExt, traits::EvalContextAttrExt};
 use starlark::{
     environment::{FrozenModule, Module},
-    values::{FrozenHeapName, HeapEdge},
+    values::{FrozenHeapName, HeapEdge, OwnedFrozen, ValueTyped},
 };
 use strum::IntoEnumIterator as _;
 
 use crate::{OutputType, Rule};
 
-/// Registers and returns the built-in target rules as a frozen module.
-/// Usage:
-/// load("//builtins:rules.scl", "static_library")
-///
-/// static_library(
-///   name = "foo",
-///   sources = [...],
-///   ...
-/// )
+/// Registers and returns all built-in rules (including those with `!is_creatable()`)
+/// as a frozen module.
 pub fn register_builtin_rules<C: EvalContextAttrExt + crate::CtxMethods>() -> FrozenModule
 where
     <C::Session as types::Session>::TargetRef: TargetAttrExt,
@@ -40,6 +33,36 @@ where
         });
 
         module
+            .freeze_named(FrozenHeapName::user("//builtins:internal_rules"))
+            .unwrap()
+    })
+}
+
+/// Returns a `//builtins:rules.scl` frozen module containing only the rules from
+/// `all_rules` with `is_creatable()`.
+/// Usage:
+/// load("//builtins:rules.scl", "static_library")
+///
+/// static_library(
+///   name = "foo",
+///   sources = [...],
+///   ...
+/// )
+pub fn public_builtin_rules(all_rules: &FrozenModule) -> FrozenModule {
+    Module::with_temp_heap(|module| {
+        for output_type in OutputType::iter().filter(|t| t.is_creatable()) {
+            let name = output_type.to_string();
+            module.set(
+                &name,
+                all_rules
+                    .get_option_ref(&name)
+                    .unwrap()
+                    .unwrap()
+                    .add_to_heap(module.heap()),
+            );
+        }
+
+        module
             .freeze_named(FrozenHeapName::user("//builtins:rules.scl"))
             .unwrap()
     })
@@ -47,24 +70,22 @@ where
 
 /// Returns a vector such that `v[OutputType as usize]` is the builtin rule for that output type.
 pub fn extract_builtin_rules<C: EvalContextAttrExt>(
-    module: &'static FrozenModule,
-) -> Vec<&'static Rule<'static, C>> {
+    module: &FrozenModule,
+) -> Vec<OwnedFrozen<ValueTyped<'static, Rule<'static, C>>>> {
     let mut rules = Vec::new();
     for output_type in OutputType::iter() {
         rules.push(
             module
-                .get_option_ref(&output_type.to_string())
+                .get(&output_type.to_string())
                 .unwrap()
-                .unwrap()
-                .value()
-                .downcast_ref::<Rule<'static, C>>()
+                .downcast_starlark::<Rule<'static, C>>()
                 .unwrap(),
         );
         assert!(rules.len() == output_type as usize);
     }
     // Shift all elements one to the right by inserting a dummy element
     // Output types start at 1, while indexes start at 0
-    rules.insert(0, rules[0]);
+    rules.insert(0, rules[0].clone());
     rules
 }
 
@@ -87,6 +108,7 @@ macro_rules! register_rule_globals {
                         starlark::values::ValueTyped<'v, $crate::providers::ProviderType<'v>>,
                     >,
                 >,
+                #[starlark(require = named)] callable_from_starlark: Option<bool>,
                 eval: &mut starlark::eval::Evaluator<'v, '_, '_>,
             ) -> starlark::Result<starlark::values::Value<'v>> {
                 // Rules can only be created while loading scl files, not in macros or rule
@@ -106,6 +128,7 @@ macro_rules! register_rule_globals {
                         parent,
                         implementation,
                         provides,
+                        callable_from_starlark,
                         &heap,
                         edge,
                     )
@@ -212,18 +235,72 @@ rule(
     }
 
     #[test]
-    fn test_invalid_parent_rule() {
+    fn test_non_parent_builtin_not_exported() {
         let mut a = new_assert();
+        a.fail(
+            r#"load("//builtins:rules.scl", "pool")"#,
+            "Module has no symbol `pool`",
+        );
+        a.fail(
+            r#"load("//builtins:rules.scl", "toolchain")"#,
+            "Module has no symbol `toolchain`",
+        );
+    }
 
+    #[test]
+    fn test_inherit_from_action() {
+        let mut a = new_assert();
+        a.pass(
+            r#"
+load("//builtins:rules.scl", "action")
+my_action = rule(implementation = None, parent = action)
+"#,
+        );
+    }
+
+    #[test]
+    fn test_callable_from_starlark() {
+        let mut a = new_assert();
         a.fail(
             r#"
 load("//builtins:rules.scl", "action")
-rule(
-    implementation = lambda ctx: [],
-    parent = action,
-)
+action(name = "foo")
 "#,
-            "Rule 'action' cannot be used as a parent rule",
+            "Rule 'action' cannot be called from Starlark: Use a custom starlark rule with \
+             ctx.actions.run instead",
+        );
+        a.module(
+            "rules.scl",
+            r#"
+load("//builtins:rules.scl", "executable")
+inherited_false = rule(implementation = None, parent = executable)
+opted_in = rule(implementation = None, parent = executable, callable_from_starlark = True)
+inherited_true = rule(implementation = None, parent = opted_in)
+opted_out = rule(implementation = None, callable_from_starlark = False)
+pure_default = rule(implementation = None)
+"#,
+        );
+        a.fail(
+            r#"
+load("rules.scl", "inherited_false")
+inherited_false(name = "a")
+"#,
+            "Rule 'inherited_false' cannot be called from Starlark",
+        );
+        a.fail(
+            r#"
+load("rules.scl", "opted_out")
+opted_out(name = "b")
+"#,
+            "Rule 'opted_out' cannot be called from Starlark",
+        );
+        a.pass(
+            r#"
+load("rules.scl", "inherited_true", "opted_in", "pure_default")
+opted_in(name = "c")
+inherited_true(name = "d")
+pure_default(name = "e")
+"#,
         );
     }
 }
